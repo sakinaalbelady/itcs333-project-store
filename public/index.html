@@ -1,11 +1,11 @@
 
 <!DOCTYPE html>
 <html lang="en">
+  
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Campus Marketplace</title>
-
   <link rel="stylesheet" href="/style.css">
 </head>
 
@@ -20,10 +20,27 @@
 
     <section id="app">
       <h2>Products</h2>
+
+      <div class="catalog-controls">
+        <input
+          type="search"
+          id="search-input"
+          class="form-control"
+          placeholder="Search products..."
+          aria-label="Search products"
+        >
+
+        <select id="category-filter" class="form-control">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+
       <div id="product-list" class="products"></div>
     </section>
   </main>
 
   <script src="app.js"></script>
+  <script src="catalog.js"></script>
+
 </body>
 </html>
