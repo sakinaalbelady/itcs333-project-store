@@ -188,3 +188,72 @@ h3 {
     padding: 22px 16px;
   }
 }
+
+/* Product cards with images */
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 170px;
+  margin-bottom: 18px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.card:nth-child(1)::before {
+  background-image: url("/images/notebook.jpg");
+}
+
+.card:nth-child(2)::before {
+  background-image: url("/images/pen.jpg");
+}
+
+.card:nth-child(3)::before {
+  background-image: url("/images/usb.jpg");
+}
+
+.card:nth-child(4)::before {
+  background-image: url("/images/book.jpg");
+}
+
+.card:nth-child(5)::before {
+  background-image: url("/images/headphones.jpg");
+}
+
+.card {
+  min-height: 290px;
+  background: #ffffff;
+  border-radius: 10px;
+}
+
+@media (max-width: 768px) {
+  .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .products {
+    grid-template-columns: 1fr;
+  }
+}
+.card::before {
+  height: 150px;
+  margin-bottom: 12px;
+}
+
+.card {
+  min-height: 270px;
+}
+
+.card h3 {
+  font-size: 18px;
+}
