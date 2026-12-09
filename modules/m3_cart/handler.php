@@ -2,168 +2,134 @@
 declare(strict_types=1);
 
 /**
- * M3 Cart Module
- * Handles cart operations for the authenticated user.
+ * m3_cart: per-user shopping cart. Contract: contracts/cart.md
+ * Routes: GET /api/cart, POST /api/cart, PATCH|DELETE /api/cart/{id}
  */
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
+$rest   = $GLOBALS['__route']['rest'] ?? '';
 $method = http_method();
-$pdo = db();
+$pdo    = db();
 
-function m3_require_user(): int
+/** Logged-in user id (set by M1 in the session) or 401. */
+function m3_current_user_id(): int
 {
     if (empty($_SESSION['user_id'])) {
         send_error(401, 'AUTH_REQUIRED');
     }
-
     return (int) $_SESSION['user_id'];
 }
 
-function m3_line(array $r): array
+/** Build one cart line in the contract shape. */
+function m3_line(int $id, int $productId, int $qty, $price): array
 {
-    $unit = (float) $r['price'];
-    $qty = (int) $r['qty'];
-
+    $unit = (float) $price;
     return [
-        'id' => (int) $r['id'],
-        'product_id' => (int) $r['product_id'],
-        'qty' => $qty,
+        'id'         => $id,
+        'product_id' => $productId,
+        'qty'        => $qty,
         'unit_price' => $unit,
-        'subtotal' => round($unit * $qty, 2),
+        'subtotal'   => round($unit * $qty, 2),
     ];
 }
 
-switch (true) {
-
-    // GET: Display cart
-    case $method === 'GET' && $rest === '': {
-        $uid = m3_require_user();
-
-        $stmt = $pdo->prepare(
-            'SELECT c.id, c.product_id, c.qty, p.price
-             FROM cart_items c
-             JOIN products p ON p.id = c.product_id
-             WHERE c.user_id = ?
-             ORDER BY c.id'
-        );
-
-        $stmt->execute([$uid]);
-
-        $lines = array_map('m3_line', $stmt->fetchAll());
-
-        $total = round(array_sum(array_column($lines, 'subtotal')), 2);
-
-        send_json(200, [
-            'data' => $lines,
-            'total' => $total
-        ]);
+/** qty must be an integer >= 1, otherwise 422. */
+function m3_require_qty(array $body): int
+{
+    $qty = isset($body['qty']) ? filter_var($body['qty'], FILTER_VALIDATE_INT) : false;
+    if ($qty === false || $qty < 1) {
+        send_error(422, 'VALIDATION', ['fields' => ['qty' => 'must be >= 1']]);
     }
-
-    // POST: Add product to cart
-    case $method === 'POST' && $rest === '': {
-        $uid = m3_require_user();
-        $b = json_body();
-
-        $pid = param_id(
-            isset($b['product_id']) ? (string) $b['product_id'] : null
-        );
-
-        $qty = isset($b['qty']) ? (int) $b['qty'] : 0;
-
-        if (!$pid) {
-            send_error(422, 'VALIDATION', [
-                'fields' => ['product_id' => 'required']
-            ]);
-        }
-
-        if ($qty < 1) {
-            send_error(422, 'VALIDATION', [
-                'fields' => ['qty' => 'must be >= 1']
-            ]);
-        }
-
-        $p = $pdo->prepare(
-            'SELECT id, price FROM products WHERE id = ?'
-        );
-
-        $p->execute([$pid]);
-        $prod = $p->fetch();
-
-        if (!$prod) {
-            send_error(404, 'PRODUCT_NOT_FOUND');
-        }
-
-        $id = db_insert_and_get_id($pdo, 'cart_items', [
-            'user_id' => $uid,
-            'product_id' => $pid,
-            'qty' => $qty
-        ]);
-
-        send_json(201, m3_line([
-            'id' => $id,
-            'product_id' => $pid,
-            'qty' => $qty,
-            'price' => $prod['price']
-        ]));
-    }
-
-    // PATCH: Update cart item quantity
-    case $method === 'PATCH' && preg_match('#^/(\d+)$#', $rest, $mm): {
-        $uid = m3_require_user();
-        $id = (int) $mm[1];
-
-        $b = json_body();
-        $qty = isset($b['qty']) ? (int) $b['qty'] : 0;
-
-        if ($qty < 1) {
-            send_error(422, 'VALIDATION', [
-                'fields' => ['qty' => 'must be >= 1']
-            ]);
-        }
-
-        $stmt = $pdo->prepare(
-            'SELECT c.id, c.product_id, p.price
-             FROM cart_items c
-             JOIN products p ON p.id = c.product_id
-             WHERE c.id = ? AND c.user_id = ?'
-        );
-
-        $stmt->execute([$id, $uid]);
-        $row = $stmt->fetch();
-
-        if (!$row) {
-            send_error(404, 'NOT_FOUND');
-        }
-
-        $pdo->prepare(
-            'UPDATE cart_items SET qty = ? WHERE id = ?'
-        )->execute([$qty, $id]);
-
-        send_json(200, m3_line([
-            'id' => $id,
-            'product_id' => $row['product_id'],
-            'qty' => $qty,
-            'price' => $row['price']
-        ]));
-    }
-
-    // DELETE: Remove cart item
-    case $method === 'DELETE' && preg_match('#^/(\d+)$#', $rest, $mm): {
-        $uid = m3_require_user();
-
-        $stmt = $pdo->prepare(
-            'DELETE FROM cart_items WHERE id = ? AND user_id = ?'
-        );
-
-        $stmt->execute([(int) $mm[1], $uid]);
-
-        if ($stmt->rowCount() === 0) {
-            send_error(404, 'NOT_FOUND');
-        }
-
-        send_json(200, ['deleted' => true]);
-    }
-
-    default:
-        send_error(404, 'NOT_FOUND');
+    return $qty;
 }
+
+// ---- routing: "" or "/{id}" ----
+$lineId = null;
+if ($rest !== '') {
+    if (!preg_match('#^/(\d+)$#', $rest, $m) || param_id($m[1]) === null) {
+        send_error(404, 'NOT_FOUND');
+    }
+    $lineId = (int) $m[1];
+}
+
+// GET /api/cart
+if ($lineId === null && $method === 'GET') {
+    $uid = m3_current_user_id();
+    $stmt = $pdo->prepare(
+        'SELECT c.id, c.product_id, c.qty, p.price
+         FROM cart_items c
+         JOIN products p ON p.id = c.product_id
+         WHERE c.user_id = ?
+         ORDER BY c.id'
+    );
+    $stmt->execute([$uid]);
+
+    $lines = [];
+    $total = 0.0;
+    foreach ($stmt->fetchAll() as $r) {
+        $line = m3_line((int) $r['id'], (int) $r['product_id'], (int) $r['qty'], $r['price']);
+        $lines[] = $line;
+        $total += $line['subtotal'];
+    }
+    send_json(200, ['data' => $lines, 'total' => round($total, 2)]);
+}
+
+// POST /api/cart
+if ($lineId === null && $method === 'POST') {
+    $uid  = m3_current_user_id();
+    $body = json_body();
+
+    $pid = param_id(isset($body['product_id']) ? (string) $body['product_id'] : null);
+    if ($pid === null) {
+        send_error(422, 'VALIDATION', ['fields' => ['product_id' => 'required']]);
+    }
+    $qty = m3_require_qty($body);
+
+    $stmt = $pdo->prepare('SELECT id, price FROM products WHERE id = ?');
+    $stmt->execute([$pid]);
+    $product = $stmt->fetch();
+    if (!$product) {
+        send_error(404, 'PRODUCT_NOT_FOUND');
+    }
+
+    $id = db_insert_and_get_id($pdo, 'cart_items', [
+        'user_id'    => $uid,
+        'product_id' => $pid,
+        'qty'        => $qty,
+    ]);
+    send_json(201, m3_line($id, $pid, $qty, $product['price']));
+}
+
+// PATCH /api/cart/{id}
+if ($lineId !== null && $method === 'PATCH') {
+    $uid = m3_current_user_id();
+    $qty = m3_require_qty(json_body());
+
+    // Only the owner's line is visible: someone else's line looks like "not found".
+    $stmt = $pdo->prepare(
+        'SELECT c.id, c.product_id, p.price
+         FROM cart_items c
+         JOIN products p ON p.id = c.product_id
+         WHERE c.id = ? AND c.user_id = ?'
+    );
+    $stmt->execute([$lineId, $uid]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    $pdo->prepare('UPDATE cart_items SET qty = ? WHERE id = ?')->execute([$qty, $lineId]);
+    send_json(200, m3_line($lineId, (int) $row['product_id'], $qty, $row['price']));
+}
+
+// DELETE /api/cart/{id}
+if ($lineId !== null && $method === 'DELETE') {
+    $uid = m3_current_user_id();
+    $stmt = $pdo->prepare('DELETE FROM cart_items WHERE id = ? AND user_id = ?');
+    $stmt->execute([$lineId, $uid]);
+    if ($stmt->rowCount() === 0) {
+        send_error(404, 'NOT_FOUND');
+    }
+    send_json(200, ['deleted' => true]);
+}
+
+send_error(404, 'NOT_FOUND');
