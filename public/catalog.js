@@ -86,8 +86,49 @@ if (images[product.name]) {
   const price = document.createElement('p');
   price.textContent = `$${Number(product.price).toFixed(2)}`;
 
-  card.append(image, name, price);
-  productList.appendChild(card);
+const addButton = document.createElement('button');
+addButton.textContent = 'Add to Cart';
+addButton.className = 'add-to-cart-button';
+
+const message = document.createElement('p');
+
+addButton.addEventListener('click', async () => {
+  addButton.disabled = true;
+  message.textContent = 'Adding...';
+
+  try {
+    const response = await fetch('/api/cart', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        product_id: product.id,
+        qty: 1
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        message.textContent = 'Please log in first.';
+      } else {
+        message.textContent = result.error || 'Could not add product.';
+      }
+      return;
+    }
+
+    message.textContent = 'Added to cart successfully!';
+  } catch (error) {
+    message.textContent = 'Connection error.';
+  } finally {
+    addButton.disabled = false;
+  }
+});
+
+card.append(image, name, price, addButton, message);  productList.appendChild(card);
 });
 
 
