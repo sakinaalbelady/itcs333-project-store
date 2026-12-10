@@ -1,0 +1,126 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إنشاء حساب - Campus Marketplace</title>
+  <style>
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f5f5f5;
+      margin: 0;
+      padding: 40px 16px;
+      color: #222;
+    }
+    .card {
+      max-width: 420px;
+      margin: auto;
+      background: #fff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+    h2 { margin-top: 0; margin-bottom: 18px; font-size: 20px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px;
+      margin-bottom: 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 6px;
+      background: #1f2937;
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover { background: #111827; }
+    #msg {
+      margin-top: 14px;
+      font-size: 14px;
+      min-height: 20px;
+    }
+    .ok { color: #15803d; }
+    .err { color: #b91c1c; }
+    .link { margin-top: 16px; text-align: center; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>إنشاء حساب جديد</h2>
+    <form id="registerForm">
+      <label for="full_name">الاسم الكامل</label>
+      <input type="text" id="full_name" name="full_name" required />
+
+      <label for="email">البريد الإلكتروني</label>
+      <input type="email" id="email" name="email" required />
+
+      <label for="password">كلمة المرور</label>
+      <input type="password" id="password" name="password" minlength="6" required />
+
+      <label for="role">الدور</label>
+      <select id="role" name="role">
+        <option value="student">طالب (student)</option>
+        <option value="admin">مشرف (admin)</option>
+      </select>
+
+      <button type="submit">تسجيل</button>
+    </form>
+
+    <div id="msg"></div>
+    <div class="link">
+      لديك حساب بالفعل؟ <a href="login.html">تسجيل الدخول</a>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('registerForm');
+    const msg = document.getElementById('msg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = 'جاري إرسال البيانات...';
+      msg.className = '';
+
+      const payload = {
+        username: form.email.value.trim(),
+        password: form.password.value
+      };
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.id) {
+          msg.textContent = 'تم إنشاء الحساب بنجاح';
+          msg.className = 'ok';
+
+          setTimeout(() => {
+            window.location.href = 'login.html';
+          }, 900);
+        } else {
+          msg.textContent = data.error || data.message || 'تعذر إنشاء الحساب';
+          msg.className = 'err';
+        }
+      } catch (err) {
+        msg.textContent = 'حدث خطأ في الاتصال بالخادم';
+        msg.className = 'err';
+      }
+    });
+  </script>
+</body>
+</html>
