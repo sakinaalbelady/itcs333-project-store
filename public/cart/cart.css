@@ -1,0 +1,105 @@
+.cart-page {
+  max-width: 900px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+.cart-page h2 {
+  margin-bottom: 16px;
+}
+
+/* the card that holds the cart */
+.cart-page .card {
+  background: #ffffff;
+  border: 1px solid #e3e6ea;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* error banner (shown by showBanner() in app.js) */
+.error-banner {
+  background: #fff4e5;
+  color: #8a4b00;
+  border: 1px solid #ffd8a8;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+/* cart table */
+.cart-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cart-page th,
+.cart-page td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid #eef0f2;
+}
+
+.cart-page th {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+
+.cart-page tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* quantity input */
+.qty-input {
+  width: 70px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+/* buttons */
+.cart-page button {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.cart-page button:hover {
+  opacity: 0.85;
+}
+
+.update-btn {
+  background: #2563eb;
+  color: #ffffff;
+  margin-right: 6px;
+}
+
+.remove-btn {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+/* total */
+.cart-page h3 {
+  margin-top: 20px;
+  text-align: right;
+  font-size: 1.3rem;
+}
+
+#cart-total {
+  font-weight: bold;
+  color: #16a34a;
+}
+
+/* small screens: let the table scroll sideways */
+@media (max-width: 600px) {
+  #cart-items {
+    overflow-x: auto;
+  }
+}
